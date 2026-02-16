@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список товаров - Книжный магазин</title>
+    <style>
+        body {
+            font-family: 'Times New Roman', serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+        .header {
+            background-color: #7FFF00;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .logo {
+            height: 50px;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .username {
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .btn {
+            background-color: #00FA9A;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            color: black;
+            transition: opacity 0.3s;
+        }
+        .btn:hover {
+            opacity: 0.8;
+        }
+        .btn-logout {
+            background-color: #ff6b6b;
+            color: white;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .product-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        /* Скидка больше 15% */
+        .product-card.discount-high {
+            background-color: #2E8B57;
+            color: white;
+        }
+        .product-card.discount-high .price {
+            color: white;
+        }
+        /* Товара нет в наличии */
+        .product-card.out-of-stock {
+            background-color: #ADD8E6;
+        }
+        .product-image {
+            width: 100%;
+            height: 200px;
+            object-fit: contain;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+        .product-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .product-category {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .product-brand {
+            color: #444;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .product-description {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        .price-container {
+            margin: 10px 0;
+        }
+        .old-price {
+            text-decoration: line-through;
+            color: red;
+            margin-right: 8px;
+        }
+        .final-price {
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .discount-badge {
+            background: #ff4444;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        .stock-info {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .in-stock {
+            color: green;
+        }
+        .out-stock {
+            color: red;
+            font-weight: bold;
+        }
+        .pagination {
+            margin-top: 30px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        .pagination a, .pagination span {
+            padding: 8px 12px;
+            background: white;
+            border: 1px solid #ddd;
+            text-decoration: none;
+            color: #333;
+            border-radius: 4px;
+        }
+        .pagination .current {
+            background: #00FA9A;
+            color: white;
+            border-color: #00FA9A;
+        }
+        .admin-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        .btn-edit {
+            background-color: #ffc107;
+        }
+        .btn-delete {
+            background-color: #dc3545;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- Шапка сайта -->
+    <div class="header">
+        <img src="/static/images/logo.png" alt="Логотип" class="logo" onerror="this.style.display='none'">
+        <div class="user-info">
+            {% if user.is_authenticated %}
+                <span class="username">{{ user.get_full_name|default:user.username }}</span>
+                <span class="role">({{ user_role }})</span>
+                <a href="{% url 'logout' %}" class="btn btn-logout">Выйти</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="btn">Войти</a>
+                <a href="{% url 'product_list' %}?guest=1" class="btn">Войти как гость</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Основной контент -->
+    <div class="container">
+        <h1>Каталог товаров</h1>
+
+        <!-- Кнопка добавления товара (только для админа) -->
+        {% if user_role == 'admin' %}
+        <div style="margin-bottom: 20px;">
+            <a href="{% url 'product_create' %}" class="btn" style="background-color: #28a745; color: white;">+ Добавить товар</a>
+        </div>
+        {% endif %}
+
+        <!-- Сетка товаров -->
+        <div class="product-grid">
+            {% for product in page_obj %}
+            <div class="product-card 
+                {% if product.discount > 15 %}discount-high{% endif %}
+                {% if product.quantity == 0 %}out-of-stock{% endif %}">
+                
+                <!-- Изображение товара -->
+                <img src="
+                    {% if product.image %}
+                        {{ product.image.url }}
+                    {% else %}
+                        /static/images/picture.png
+                    {% endif %}"
+                    alt="{{ product.name }}"
+                    class="product-image"
+                    onerror="this.src='/static/images/picture.png'">
+
+                <!-- Название и категория -->
+                <div class="product-title">{{ product.name }}</div>
+                <div class="product-category">
+                    Категория: {{ product.category.name|default:"Без категории" }}
+                </div>
+                <div class="product-brand">
+                    Бренд: {{ product.brand.name|default:"Не указан" }}
+                </div>
+
+                <!-- Описание -->
+                <div class="product-description">
+                    {{ product.description|truncatechars:100|default:"Нет описания" }}
+                </div>
+
+                <!-- Цена -->
+                <div class="price-container">
+                    {% if product.discount > 0 %}
+                        <span class="old-price">{{ product.price }} ₽</span>
+                        <span class="final-price">{{ product.get_final_price|floatformat:2 }} ₽</span>
+                        <span class="discount-badge">-{{ product.discount }}%</span>
+                    {% else %}
+                        <span class="final-price">{{ product.price }} ₽</span>
+                    {% endif %}
+                </div>
+
+                <!-- Наличие -->
+                <div class="stock-info">
+                    {% if product.quantity > 0 %}
+                        <span class="in-stock">✓ В наличии: {{ product.quantity }} шт.</span>
+                    {% else %}
+                        <span class="out-stock">✗ Нет в наличии</span>
+                    {% endif %}
+                </div>
+
+                <!-- Кнопки управления (только для админа) -->
+                {% if user_role == 'admin' %}
+                <div class="admin-actions">
+                    <a href="{% url 'product_update' product.id %}" class="btn btn-edit">✏️ Редактировать</a>
+                    <a href="{% url 'product_delete' product.id %}" class="btn btn-delete">🗑️ Удалить</a>
+                </div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p>Товаров пока нет.</p>
+            {% endfor %}
+        </div>
+
+        <!-- Пагинация -->
+        {% if page_obj.has_other_pages %}
+        <div class="pagination">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}">&laquo; Предыдущая</a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="current">{{ num }}</span>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a href="?page={{ num }}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}">Следующая &raquo;</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>
